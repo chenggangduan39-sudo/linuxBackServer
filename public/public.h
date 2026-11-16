@@ -79,12 +79,34 @@ private:
 	std::string m_tempFileName;
 
 public:
-	bool open(const std::string& fileName, std::ios::ios_base::openmode mode);
+	bool open(const std::string& fileName, std::ios::ios_base::openmode mode = std::ios::out);
 	template <typename... Args>
 	void writeText(const char* fmt, Args... args)
 	{
-		std::string context = sformat(fmt, args);
+		std::string context = sformat(fmt, args...);
 		ofs << context;
 	}
 	void writeBinary(const std::string& context);
+	FileWritter& operator<<(const std::string& context);
+	void close();
 };
+class FileReader
+{
+private:
+	std::ifstream ifs;
+	std::string m_fileName;
+
+public:
+	bool open(const std::string& fileName, std::ios::ios_base::openmode mode = std::ios::in);
+	bool readText(std::string& container);
+	FileReader& operator>>(std::string& container);
+	void close();
+};
+template <typename... Args>
+void LogMessage(char format[], Args... args)
+{
+	char buffer[1024];
+	memset(buffer, 0, sizeof(buffer));
+	vsnprintf(buffer, sizeof(buffer), format, args...);
+	std::cout << buffer << std::endl;
+}

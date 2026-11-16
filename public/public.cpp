@@ -475,3 +475,37 @@ void FileWritter::writeBinary(const std::string& context)
 {
 	ofs.write(context.data(), context.size());
 }
+FileWritter& FileWritter::operator<<(const std::string& context)
+{
+	ofs << context;
+	return *this;
+}
+void FileWritter::close()
+{
+	ofs.close();
+	renameFile(m_tempFileName, m_fileName);
+}
+bool FileReader::open(const std::string& fileName, std::ios::ios_base::openmode mode)
+{
+	ifs.open(fileName, mode);
+	if (ifs.is_open() == false)
+		return false;
+	m_fileName = fileName;
+	return true;
+};
+bool FileReader::readText(std::string& container)
+{
+	char buffer[1024] = {0};
+	while (ifs.getline(buffer, sizeof(buffer)))
+		container += buffer;
+	return ifs.good();
+}
+FileReader& FileReader::operator>>(std::string& container)
+{
+	ifs >> container;
+	return *this;
+}
+void FileReader::close()
+{
+	ifs.close();
+}
