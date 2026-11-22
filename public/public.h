@@ -3,6 +3,7 @@
 #include <string>
 #include <vector>
 #include <fstream>
+#include <iostream>
 char* deleteLeftChar(char* str, char target = ' ');
 std::string& deleteLeftChar(std::string& str, char target = ' ');
 char* deleteRightChar(char* str, char target = ' ');
@@ -107,6 +108,6 @@ void LogMessage(char format[], Args... args)
 {
 	char buffer[1024];
 	memset(buffer, 0, sizeof(buffer));
-	vsnprintf(buffer, sizeof(buffer), format, args...);
+	snprintf(buffer, sizeof(buffer), format, args...);
 	std::cout << buffer << std::endl;
 }
