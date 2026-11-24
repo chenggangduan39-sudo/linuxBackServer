@@ -27,39 +27,22 @@ struct ObservationalData
 };
 bool loadStation(std::vector<Mtstation>& list, char* fileName);
 void generateObservationalData(const std::vector<Mtstation>& list, std::vector<ObservationalData>& oblist);
+bool generateObservationalFile(std::vector<ObservationalData>& oblist,
+                               const std::string& pathName = "/projects/back/idc/surfdata");
 int main(int argc, char* argv[])
 {
-	if (argc != 3)
-	{
-		std::cout << "Using:./main <inputFile> <outputFile>" << std::endl;
-		return 0;
-	}
+	// if (argc != 3)
+	// {
+	// 	std::cout << "Using:./main <inputFile> <outputFile>" << std::endl;
+	// 	return 0;
+	// }
 	std::vector<Mtstation> list;
 	bool res = loadStation(list, argv[1]);
 	std::vector<ObservationalData> oblist;
 	generateObservationalData(list, oblist);
-	// for (const auto& station : list)
-	// {
-	// 	std::cout << station.province << "  ";
-	// 	std::cout << station.stationID << "  ";
-	// 	std::cout << station.stationName << "  ";
-	// 	std::cout << station.latitude << "  ";
-	// 	std::cout << station.longitude << "  ";
-	// 	std::cout << station.altitude << std::endl;
-	// }
-	// std::cout << "气象观测数据如下" << std::endl;
-	// for (const auto& obdata : oblist)
-	// {
-	// 	std::cout << obdata.stcode << "  ";
-	// 	std::cout << obdata.obtime << "  ";
-	// 	std::cout << obdata.temperature << "  ";
-	// 	std::cout << obdata.pressure << "  ";
-	// 	std::cout << obdata.rehumidity << "  ";
-	// 	std::cout << obdata.windDirection << "  ";
-	// 	std::cout << obdata.windSpeed << "  ";
-	// 	std::cout << obdata.precipitation << "  ";
-	// 	std::cout << obdata.visibility << std::endl;
-	// }
+	bool ret = generateObservationalFile(oblist);
+	if (ret == false)
+		LogMessage("File generation failed");
 	return 0;
 }
 bool loadStation(std::vector<Mtstation>& list, char* fileName)
@@ -73,7 +56,7 @@ bool loadStation(std::vector<Mtstation>& list, char* fileName)
 	}
 	char buffer[1024] = {0};
 	ifs.getline(buffer, sizeof(buffer));
-	std::cout << buffer << std::endl;
+	// std::cout << buffer << std::endl;
 	StringSplitter splitter;
 	while (true)
 	{
@@ -111,4 +94,86 @@ void generateObservationalData(const std::vector<Mtstation>& list, std::vector<O
 		obdata.visibility = rand() % 5001 + 100000;
 		oblist.push_back(obdata);
 	}
+}
+bool generateObservationalFile(std::vector<ObservationalData>& oblist, const std::string& pathName)
+{
+	bool res = createDirectory(pathName, false);
+	if (res == false)
+		return false;
+	std::string fileName = pathName + "/obData.csv";
+	std::ofstream ofs;
+	ofs.open(fileName, std::ios_base::out);
+	ofs << "站点代码,数据时间,气温,气压,相对湿度,风向,风速,降雨量,能见度\n";
+	for (const auto& obdata : oblist)
+	{
+		ofs << obdata.stcode << ',' << obdata.obtime << ',' << obdata.temperature << ',' << obdata.pressure << ','
+		    << obdata.rehumidity << ',' << obdata.windDirection << ',' << obdata.windSpeed << ',' << obdata.precipitation
+		    << ',' << obdata.visibility << '\n';
+		if (ofs.good() == false)
+		{
+			LogMessage("An error occurred while writing to the file");
+			return false;
+		}
+	}
+	ofs.close();
+	fileName = pathName + "/obData.xml";
+	ofs.open(fileName, std::ios_base::out);
+	ofs << "<data>";
+	for (const auto& obdata : oblist)
+	{
+		ofs << "<stcode>" << obdata.stcode << "</stcode>" << "<obtime>" << obdata.obtime << "</obtime>" << "<temperature>"
+		    << obdata.temperature << "</temperature>" << "<pressure>" << obdata.pressure << "</pressure>" << "<rehumidity>"
+		    << obdata.rehumidity << "</rehumidity>" << "<windDirection>" << obdata.windDirection << "</windDirection>"
+		    << "<windSpeed>" << obdata.windSpeed << "</windSpeed>" << "<precipitation>" << obdata.precipitation
+		    << "</precipitation>" << "<visibility>" << obdata.visibility << "</visibility><endl/>";
+		if (ofs.good() == false)
+		{
+			LogMessage("An error occurred while writing to the file");
+			return false;
+		}
+	}
+	ofs << "</data>";
+	ofs.close();
+	fileName = pathName + "/obData.json";
+	ofs.open(fileName, std::ios_base::out);
+	ofs << "{" << "\"data\": [";
+	for (int i = 0; i < oblist.size(); i++)
+	{
+		char buffer[1024];
+		memset(buffer, 0, sizeof(buffer));
+		char stcode[32] = {0};
+		strcpy(stcode, oblist[i].stcode);
+		char obtime[32] = {0};
+		strcpy(obtime, oblist[i].obtime);
+		char temperature[32] = {0};
+		strcpy(temperature, std::to_string(oblist[i].temperature).data());
+		char pressure[32] = {0};
+		strcpy(pressure, std::to_string(oblist[i].pressure).data());
+		char rehumidity[32] = {0};
+		strcpy(rehumidity, std::to_string(oblist[i].rehumidity).data());
+		char windDirection[32] = {0};
+		strcpy(windDirection, std::to_string(oblist[i].windDirection).data());
+		char windSpeed[32] = {0};
+		strcpy(windSpeed, std::to_string(oblist[i].windSpeed).data());
+		char precipitation[32] = {0};
+		strcpy(precipitation, std::to_string(oblist[i].precipitation).data());
+		char visibility[32] = {0};
+		strcpy(visibility, std::to_string(oblist[i].visibility).data());
+		snprintf(buffer, sizeof(buffer),
+		         "{\"stcode\": \"%s\",\"obtime\": \"%s\",\"temperature\": \"%s\",\"pressure\": \"%s\",\"rehumidity\": "
+		         "\"%s\",\"windDirection\": \"%s\",\"windSpeed\": \"%s\",\"precipitation\": \"%s\",\"visibility\": "
+		         "\"%s\"}",
+		         stcode, obtime, temperature, pressure, rehumidity, windDirection, windSpeed, precipitation, visibility);
+		ofs << buffer;
+		if (i != oblist.size() - 1)
+			ofs << ',';
+		if (ofs.good() == false)
+		{
+			LogMessage("An error occurred while writing to the file");
+			return false;
+		}
+	}
+	ofs << "]" << "}";
+	ofs.close();
+	return ofs.good();
 }
