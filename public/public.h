@@ -4,6 +4,7 @@
 #include <vector>
 #include <fstream>
 #include <iostream>
+#include <unordered_map>
 char* deleteLeftChar(char* str, char target = ' ');
 std::string& deleteLeftChar(std::string& str, char target = ' ');
 char* deleteRightChar(char* str, char target = ' ');
@@ -111,3 +112,24 @@ void LogMessage(char format[], Args... args)
 	snprintf(buffer, sizeof(buffer), format, args...);
 	std::cout << buffer << std::endl;
 }
+struct HeartInfo
+{
+	pid_t PID;
+	char name[32];
+	time_t heartRate;
+	time_t heartbeat;
+};
+class HeartBeatMonitor
+{
+private:
+	int m_size;
+	int m_shmid;
+	void* m_shmptr;
+	std::unordered_map<pid_t, int> m_processList;
+
+public:
+	HeartBeatMonitor(int size = 10);
+	void registerHeart(char* name, time_t heartRate);
+	void beat();
+	~HeartBeatMonitor();
+};

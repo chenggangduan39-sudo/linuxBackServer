@@ -6,6 +6,7 @@
 #include <sys/stat.h>
 #include <utime.h>
 #include <dirent.h>
+#include <sys/shm.h>
 #include <iostream>
 char* deleteLeftChar(char* str, char target)
 {
@@ -508,4 +509,53 @@ FileReader& FileReader::operator>>(std::string& container)
 void FileReader::close()
 {
 	ifs.close();
+}
+HeartBeatMonitor::HeartBeatMonitor(int size)
+{
+	m_size = size;
+	int shmid = shmget(0x100, sizeof(HeartInfo) * size, 0600 | IPC_CREAT);
+	m_shmid = shmid;
+	void* shmptr = shmat(shmid, nullptr, 0);
+	m_shmptr = shmptr;
+}
+void HeartBeatMonitor::registerHeart(char* name, time_t heartRate)
+{
+	pid_t pid = getpid();
+	if (m_processList.find(pid) != m_processList.end())
+		return;
+	HeartInfo* heart = (HeartInfo*)m_shmptr;
+	for (int i = 0; i < m_size; i++)
+	{
+		if (heart[i].PID == 0)
+		{
+			heart[i].PID = pid;
+			strcpy(heart[i].name, name);
+			heart[i].heartRate = heartRate;
+			heart[i].heartbeat = time(nullptr);
+			m_processList.insert({pid, i});
+			return;
+		}
+	}
+}
+void HeartBeatMonitor::beat()
+{
+	pid_t pid = getpid();
+	auto it = m_processList.find(pid);
+	if (it == m_processList.end())
+		return;
+	int pos = it->second;
+	HeartInfo* heart = (HeartInfo*)m_shmptr;
+	heart[pos].heartbeat = time(nullptr);
+}
+HeartBeatMonitor::~HeartBeatMonitor()
+{
+	pid_t pid = getpid();
+	auto it = m_processList.find(pid);
+	if (it != m_processList.end())
+	{
+		HeartInfo* heart = (HeartInfo*)m_shmptr;
+		int pos = m_processList[pid];
+		memset(heart + pos, 0, sizeof(HeartInfo));
+	}
+	shmdt(m_shmptr);
 }
