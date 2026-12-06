@@ -1,5 +1,6 @@
 #pragma once
 #include <string.h>
+#include <sys/sem.h>
 #include <string>
 #include <vector>
 #include <fstream>
@@ -36,6 +37,7 @@ std::string sformat(const char* fmt, Args... args)
 		return buffer;
 	buffer.resize(length + 1);
 	snprintf(&buffer[0], length + 1, fmt, args...);
+	buffer.resize(length);
 	return buffer;
 }
 std::string timeToString(time_t timePoint, const std::string& fmt);
@@ -119,6 +121,8 @@ struct HeartInfo
 	time_t heartRate;
 	time_t heartbeat;
 };
+#define HEARTLISTSIZE 10
+#define HEARTLISTKEY 0x1000
 class HeartBeatMonitor
 {
 private:
@@ -128,8 +132,28 @@ private:
 	std::unordered_map<pid_t, int> m_processList;
 
 public:
-	HeartBeatMonitor(int size = 10);
+	HeartBeatMonitor();
 	void registerHeart(char* name, time_t heartRate);
 	void beat();
 	~HeartBeatMonitor();
+};
+union semun
+{
+	int val;
+	struct semid_ds* buf;
+	unsigned short* array;
+};
+#define SEMAPHOREKEY 0x1001
+class Semaphore
+{
+private:
+	key_t m_key;
+	int m_semid;
+
+public:
+	Semaphore(int value = 1);
+	bool wait();
+	bool signal();
+	bool semaphoreRemove();
+	~Semaphore() = default;
 };

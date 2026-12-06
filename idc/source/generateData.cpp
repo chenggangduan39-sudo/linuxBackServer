@@ -27,20 +27,19 @@ struct ObservationalData
 };
 bool loadStation(std::vector<Mtstation>& list, char* fileName);
 void generateObservationalData(const std::vector<Mtstation>& list, std::vector<ObservationalData>& oblist);
-bool generateObservationalFile(std::vector<ObservationalData>& oblist,
-                               const std::string& pathName = "/projects/back/idc/surfdata");
+bool generateObservationalFile(std::vector<ObservationalData>& oblist, const std::string& pathName);
 int main(int argc, char* argv[])
 {
-	// if (argc != 3)
-	// {
-	// 	std::cout << "Using:./main <inputFile> <outputFile>" << std::endl;
-	// 	return 0;
-	// }
+	if (argc != 3)
+	{
+		std::cout << "Using:./gendata <inputFile> <outputFile>" << std::endl;
+		return 0;
+	}
 	std::vector<Mtstation> list;
 	bool res = loadStation(list, argv[1]);
 	std::vector<ObservationalData> oblist;
 	generateObservationalData(list, oblist);
-	bool ret = generateObservationalFile(oblist);
+	bool ret = generateObservationalFile(oblist, "/home/duanchenggang/projects/back_server/idc/obdata");
 	if (ret == false)
 		LogMessage("File generation failed");
 	return 0;
@@ -100,7 +99,8 @@ bool generateObservationalFile(std::vector<ObservationalData>& oblist, const std
 	bool res = createDirectory(pathName, false);
 	if (res == false)
 		return false;
-	std::string fileName = pathName + "/obData.csv";
+	std::string timeStampCSV = "_" + getTime("yyyymmddhhmiss");
+	std::string fileName = pathName + "/obData" + timeStampCSV + ".csv";
 	std::ofstream ofs;
 	ofs.open(fileName, std::ios_base::out);
 	ofs << "站点代码,数据时间,气温,气压,相对湿度,风向,风速,降雨量,能见度\n";
@@ -116,7 +116,8 @@ bool generateObservationalFile(std::vector<ObservationalData>& oblist, const std
 		}
 	}
 	ofs.close();
-	fileName = pathName + "/obData.xml";
+	std::string timeStampXML = "_" + getTime("yyyymmddhhmiss");
+	fileName = pathName + "/obData" + timeStampXML + ".xml";
 	ofs.open(fileName, std::ios_base::out);
 	ofs << "<data>";
 	for (const auto& obdata : oblist)
@@ -134,7 +135,8 @@ bool generateObservationalFile(std::vector<ObservationalData>& oblist, const std
 	}
 	ofs << "</data>";
 	ofs.close();
-	fileName = pathName + "/obData.json";
+	std::string timeStampJSON = "_" + getTime("yyyymmddhhmiss");
+	fileName = pathName + "/obData" + timeStampJSON + ".json";
 	ofs.open(fileName, std::ios_base::out);
 	ofs << "{" << "\"data\": [";
 	for (int i = 0; i < oblist.size(); i++)

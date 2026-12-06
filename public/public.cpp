@@ -210,6 +210,10 @@ std::string timeToString(time_t timePoint, const std::string& fmt)
 	int second = localTime.tm_sec;
 	if (fmt == "" || fmt == "yyyy-mm-dd hh:mi:ss")
 		time = sformat("%04d-%02d-%02d %02d:%02d:%02d", year, month, day, hour, minute, second);
+	else if (fmt == "yyyymmddhhmiss")
+	{
+		time = sformat("%04d%02d%02d%02d%02d%02d", year, month, day, hour, minute, second);
+	}
 	return time;
 }
 std::string getTime(const std::string& fmt, int offsetSeconds)
@@ -510,10 +514,10 @@ void FileReader::close()
 {
 	ifs.close();
 }
-HeartBeatMonitor::HeartBeatMonitor(int size)
+HeartBeatMonitor::HeartBeatMonitor()
 {
-	m_size = size;
-	int shmid = shmget(0x100, sizeof(HeartInfo) * size, 0600 | IPC_CREAT);
+	m_size = HEARTLISTSIZE;
+	int shmid = shmget(HEARTLISTKEY, sizeof(HeartInfo) * HEARTLISTSIZE, 0600 | IPC_CREAT);
 	m_shmid = shmid;
 	void* shmptr = shmat(shmid, nullptr, 0);
 	m_shmptr = shmptr;
@@ -524,17 +528,21 @@ void HeartBeatMonitor::registerHeart(char* name, time_t heartRate)
 	if (m_processList.find(pid) != m_processList.end())
 		return;
 	HeartInfo* heart = (HeartInfo*)m_shmptr;
+	Semaphore sema;
 	for (int i = 0; i < m_size; i++)
 	{
+		sema.wait();
 		if (heart[i].PID == 0)
 		{
 			heart[i].PID = pid;
 			strcpy(heart[i].name, name);
 			heart[i].heartRate = heartRate;
 			heart[i].heartbeat = time(nullptr);
+			sema.signal();
 			m_processList.insert({pid, i});
 			return;
 		}
+		sema.signal();
 	}
 }
 void HeartBeatMonitor::beat()
@@ -545,17 +553,74 @@ void HeartBeatMonitor::beat()
 		return;
 	int pos = it->second;
 	HeartInfo* heart = (HeartInfo*)m_shmptr;
+	Semaphore sema;
+	sema.wait();
 	heart[pos].heartbeat = time(nullptr);
+	sema.signal();
 }
 HeartBeatMonitor::~HeartBeatMonitor()
 {
 	pid_t pid = getpid();
+	Semaphore sema;
 	auto it = m_processList.find(pid);
 	if (it != m_processList.end())
 	{
 		HeartInfo* heart = (HeartInfo*)m_shmptr;
 		int pos = m_processList[pid];
+		sema.wait();
 		memset(heart + pos, 0, sizeof(HeartInfo));
+		sema.signal();
 	}
 	shmdt(m_shmptr);
+}
+Semaphore::Semaphore(int value)
+{
+	m_key = SEMAPHOREKEY;
+	int semid = semget(SEMAPHOREKEY, 1, 0600 | IPC_CREAT | IPC_EXCL);
+	if (semid == -1)
+	{
+		m_semid = semget(m_key, 1, 0600);
+		return;
+	}
+	m_semid = semid;
+	semun seminfo;
+	seminfo.val = value;
+	semctl(m_semid, 0, SETVAL, seminfo);
+}
+bool Semaphore::wait()
+{
+	bool res = false;
+	sembuf semarg;
+	semarg.sem_flg = SEM_UNDO;
+	semarg.sem_num = 0;
+	semarg.sem_op = -1;
+	int ret = semop(m_semid, &semarg, 1);
+	if (ret == 0)
+		res = true;
+	return res;
+}
+bool Semaphore::signal()
+{
+	bool res = false;
+	sembuf semarg;
+	semarg.sem_flg = SEM_UNDO;
+	semarg.sem_num = 0;
+	semarg.sem_op = 1;
+	int ret = semop(m_semid, &semarg, 1);
+	if (ret == 0)
+		res = true;
+	return res;
+}
+bool Semaphore::semaphoreRemove()
+{
+	if (m_semid == -1)
+		return false;
+	int res = semctl(m_semid, 0, IPC_RMID);
+	if (res == 0)
+	{
+		m_semid = -1;
+		return true;
+	}
+	else
+		return false;
 }
