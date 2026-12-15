@@ -1,6 +1,7 @@
 #include "public.h"
 #include <sys/shm.h>
 #include <sys/signal.h>
+#include <unistd.h>
 int main()
 {
 	for (int i = 0; i < 64; i++)

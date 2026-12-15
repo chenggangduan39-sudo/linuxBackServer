@@ -1,6 +1,7 @@
 #pragma once
 #include <string.h>
 #include <sys/sem.h>
+#include <arpa/inet.h>
 #include <string>
 #include <vector>
 #include <fstream>
@@ -156,4 +157,35 @@ public:
 	bool signal();
 	bool semaphoreRemove();
 	~Semaphore() = default;
+};
+class TcpServer
+{
+private:
+	int m_serverFd;
+	char m_ip[32];
+	int m_port;
+	sockaddr_in m_clientaddr;
+	int m_clientFd;
+
+public:
+	TcpServer();
+	bool tcpServerInit(char* ip, int port);
+	bool accept();
+	int read(char* buffer, int size, int timeout = -1);
+	bool send(char* buffer, int size);
+	~TcpServer();
+};
+class Client
+{
+private:
+	int m_clientFd;
+	char m_ip[32];
+	int m_port;
+
+public:
+	Client();
+	bool clientInit(char* ip, int port);
+	bool send(char* buffer, int size);
+	int read(char* buffer, int size, int timeout);
+	~Client();
 };

@@ -8,6 +8,8 @@
 #include <dirent.h>
 #include <sys/shm.h>
 #include <iostream>
+#include <sys/socket.h>
+#include <sys/epoll.h>
 char* deleteLeftChar(char* str, char target)
 {
 	if (str == nullptr)
@@ -623,4 +625,181 @@ bool Semaphore::semaphoreRemove()
 	}
 	else
 		return false;
+}
+TcpServer::TcpServer() : m_serverFd(-1), m_clientFd(-1)
+{
+}
+bool TcpServer::tcpServerInit(char* ip, int port)
+{
+	m_serverFd = socket(AF_INET, SOCK_STREAM, 0);
+	if (m_serverFd == -1)
+	{
+		LogMessage("Tcp server create socket failed");
+		return false;
+	}
+	sockaddr_in address;
+	address.sin_family = AF_INET;
+	address.sin_addr.s_addr = inet_addr(ip);
+	address.sin_port = htons(port);
+	int is_bind = bind(m_serverFd, (sockaddr*)&address, sizeof(address));
+	if (is_bind == -1)
+	{
+		LogMessage("Tcp server bind failed");
+		return false;
+	}
+	int is_listen = listen(m_serverFd, 128);
+	if (is_listen == -1)
+	{
+		LogMessage("Tcp server listen failed");
+		return false;
+	}
+	return true;
+}
+bool TcpServer::accept()
+{
+	sockaddr_in address;
+	socklen_t length = 0;
+	int cfd = ::accept(m_serverFd, (sockaddr*)&address, &length);
+	if (cfd == -1)
+	{
+		LogMessage("Accept connection failed");
+		return false;
+	}
+	m_clientaddr = address;
+	m_clientFd = cfd;
+	return true;
+}
+int TcpServer::read(char* buffer, int size, int timeout)
+{
+	int epfd = epoll_create(1);
+	epoll_event ev;
+	ev.data.fd = m_clientFd;
+	ev.events = EPOLLIN;
+	epoll_ctl(epfd, EPOLL_CTL_ADD, m_clientFd, &ev);
+	int already = 0;
+	int total = 0;
+	char* ptr = buffer;
+	while (true)
+	{
+		int count = epoll_wait(epfd, &ev, 1, timeout * 1000);
+		if (count == 1)
+		{
+			already = ::read(m_clientFd, ptr, size);
+			if (already <= 0)
+				break;
+			if (already == size)
+			{
+				total += already;
+				break;
+			}
+			total += already;
+			size -= already;
+			ptr += already;
+		}
+		else
+			break;
+	}
+	epoll_ctl(epfd, EPOLL_CTL_DEL, m_clientFd, &ev);
+	close(epfd);
+	return total;
+}
+bool TcpServer::send(char* buffer, int size)
+{
+	char* ptr = buffer;
+	int already = 0;
+	while (size > 0)
+	{
+		already = ::send(m_clientFd, ptr, size, 0);
+		if (already < 0 && errno == EINTR)
+			continue;
+		if (already <= 0)
+			return false;
+		ptr += already;
+		size -= already;
+	}
+	return true;
+}
+TcpServer::~TcpServer()
+{
+	if (m_serverFd > 0)
+		close(m_serverFd);
+	if (m_clientFd > 0)
+		close(m_clientFd);
+}
+Client::Client() : m_clientFd(-1)
+{
+}
+bool Client::clientInit(char* ip, int port)
+{
+	m_clientFd = socket(AF_INET, SOCK_STREAM, 0);
+	if (m_clientFd == -1)
+	{
+		LogMessage("Client socket create failed");
+		return false;
+	}
+	sockaddr_in address;
+	address.sin_family = AF_INET;
+	address.sin_addr.s_addr = inet_addr(ip);
+	address.sin_port = htons(port);
+	int is_conn = connect(m_clientFd, (sockaddr*)&address, sizeof(address));
+	if (is_conn == -1)
+	{
+		LogMessage("Connect server failed");
+		return false;
+	}
+	return true;
+}
+bool Client::send(char* buffer, int size)
+{
+	char* ptr = buffer;
+	int already = 0;
+	while (size > 0)
+	{
+		already = ::send(m_clientFd, ptr, size, 0);
+		if (already < 0 && errno == EINTR)
+			continue;
+		if (already <= 0)
+			return false;
+		ptr += already;
+		size -= already;
+	}
+	return true;
+}
+int Client::read(char* buffer, int size, int timeout)
+{
+	int epfd = epoll_create(1);
+	epoll_event ev;
+	ev.data.fd = m_clientFd;
+	ev.events = EPOLLIN;
+	epoll_ctl(epfd, EPOLL_CTL_ADD, m_clientFd, &ev);
+	int already = 0;
+	int total = 0;
+	char* ptr = buffer;
+	while (true)
+	{
+		int count = epoll_wait(epfd, &ev, 1, timeout * 1000);
+		if (count == 1)
+		{
+			already = ::read(m_clientFd, ptr, size);
+			if (already <= 0)
+				break;
+			if (already == size)
+			{
+				total += already;
+				break;
+			}
+			total += already;
+			size -= already;
+			ptr += already;
+		}
+		else
+			break;
+	}
+	epoll_ctl(epfd, EPOLL_CTL_DEL, m_clientFd, &ev);
+	close(epfd);
+	return total;
+}
+Client::~Client()
+{
+	close(m_clientFd);
 }
