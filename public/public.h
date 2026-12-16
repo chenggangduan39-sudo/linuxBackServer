@@ -173,6 +173,7 @@ public:
 	bool accept();
 	int read(char* buffer, int size, int timeout = -1);
 	bool send(char* buffer, int size);
+	void closeClient();
 	~TcpServer();
 };
 class Client
@@ -187,5 +188,6 @@ public:
 	bool clientInit(char* ip, int port);
 	bool send(char* buffer, int size);
 	int read(char* buffer, int size, int timeout);
+	void close();
 	~Client();
 };
