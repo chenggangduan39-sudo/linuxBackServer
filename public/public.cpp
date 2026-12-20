@@ -172,6 +172,21 @@ void pickNumber(const std::string& source, std::string& destination, bool hasSig
 			destination.push_back(chr);
 	}
 }
+std::string getXMLValue(std::string& xml, const std::string& tag)
+{
+	std::string value;
+	std::string startTag = "<" + tag + ">";
+	std::string endTag = "</" + tag + ">";
+	size_t start = xml.find(startTag);
+	if (start == std::string::npos)
+		return value;
+	start += startTag.size();
+	size_t end = xml.find(endTag, start);
+	if (end == std::string::npos)
+		return value;
+	value = xml.substr(start, end - start);
+	return value;
+}
 void StringSplitter::split(const std::string& str, const std::string delimiter)
 {
 	if (fields.size() != 0)
@@ -673,11 +688,7 @@ int TcpServer::read(char* buffer, int size, int timeout)
 		if (count == 1)
 		{
 			already = ::read(m_clientFd, ptr, size);
-			if (already == 0)
-				break;
-			else if (already == -1 && errno == EAGAIN || already == -1 && errno == EWOULDBLOCK)
-				break;
-			else if (already == -1)
+			if (already <= 0)
 				break;
 			else if (already == size)
 			{

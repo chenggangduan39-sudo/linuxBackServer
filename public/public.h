@@ -19,6 +19,7 @@ char* toLower(char* str);
 std::string& toLower(std::string& str);
 std::string& replace(std::string& str, std::string target, std::string source, bool isAll = false);
 void pickNumber(std::string& source, std::string& destination, bool hasSign, bool hasDot);
+std::string getXMLValue(std::string& xml, const std::string& tag);
 class StringSplitter
 {
 private:
