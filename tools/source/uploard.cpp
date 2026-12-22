@@ -21,20 +21,7 @@ ConfigInfo config;
 std::string configFile;
 bool activeTest();
 bool clientConfiguration();
-bool login()
-{
-	bool is_send = fclient.send(configFile.data(), configFile.size());
-	if (is_send == false)
-		return false;
-	sleep(5);
-	std::string buffer;
-	buffer.resize(1024);
-	int size = fclient.read(&buffer[0], buffer.size(), 10);
-	buffer.resize(size);
-	if (size == 0 || buffer != "Login success")
-		return false;
-	return true;
-}
+bool login();
 int main()
 {
 	bool is_sucess = clientConfiguration();
@@ -142,5 +129,19 @@ bool clientConfiguration()
 	if (pname.empty())
 		return false;
 	strcpy(config.pname, pname.data());
+	return true;
+}
+bool login()
+{
+	bool is_send = fclient.send(configFile.data(), configFile.size());
+	if (is_send == false)
+		return false;
+	sleep(5);
+	std::string buffer;
+	buffer.resize(1024);
+	int size = fclient.read(&buffer[0], buffer.size(), 10);
+	buffer.resize(size);
+	if (size == 0 || buffer != "Login success")
+		return false;
 	return true;
 }

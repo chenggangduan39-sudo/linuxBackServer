@@ -69,12 +69,24 @@ class DirectoryScanner
 {
 private:
 	std::vector<std::string> m_fileList;
+	int m_pos;
 
 private:
 	void scan(const std::string& pathName, const std::string& rules, int maxFileCount, bool isDeep);
 
 public:
+	// /project/public/_public.h
+	std::string m_dirname;   // 目录名，例如：/project/public
+	std::string m_filename;  // 文件名，不包括目录名，例如：_public.h
+	std::string m_ffilename; // 绝对路径的文件，例如：/project/public/_public.h
+	int m_filesize;          // 文件的大小，单位：字节。
+	std::string m_mtime;     // 文件最后一次被修改的时间，即stat结构体的st_mtime成员。
+	std::string m_ctime;     // 文件生成的时间，即stat结构体的st_ctime成员。
+	std::string m_atime;     // 文件最后一次被访问的时间，即stat结构体的st_atime成员。
+
+public:
 	void scanDir(const std::string& pathName, const std::string& rules, int maxFileCount, bool isDeep);
+	bool readdir();
 	void printFileInfo();
 };
 class FileWritter
@@ -187,7 +199,7 @@ private:
 public:
 	Client();
 	bool clientInit(char* ip, int port);
-	bool send(char* buffer, int size);
+	bool send(const char* buffer, int size);
 	int read(char* buffer, int size, int timeout);
 	void close();
 	~Client();

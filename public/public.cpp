@@ -439,6 +439,7 @@ bool matchstr(const std::string& str, const std::string& rules)
 }
 void DirectoryScanner::scanDir(const std::string& pathName, const std::string& rules, int maxFileCount, bool isDeep)
 {
+	m_pos = 0;
 	if (m_fileList.size() > 0)
 		m_fileList.clear();
 	scan(pathName, rules, maxFileCount, isDeep);
@@ -452,7 +453,7 @@ void DirectoryScanner::scan(const std::string& pathName, const std::string& rule
 	{
 		if (m_fileList.size() >= maxFileCount)
 			break;
-		dirent* res = readdir(dirp);
+		dirent* res = ::readdir(dirp);
 		if (res == nullptr)
 			break;
 		std::string name = res->d_name;
@@ -473,6 +474,34 @@ void DirectoryScanner::scan(const std::string& pathName, const std::string& rule
 	}
 	closedir(dirp);
 	return;
+}
+// // /project/public/_public.h
+// 	std::string m_dirname;   // 目录名，例如：/project/public
+// 	std::string m_filename;  // 文件名，不包括目录名，例如：_public.h
+// 	std::string m_ffilename; // 绝对路径的文件，例如：/project/public/_public.h
+// 	int m_filesize;          // 文件的大小，单位：字节。
+// 	std::string m_mtime;     // 文件最后一次被修改的时间，即stat结构体的st_mtime成员。
+// 	std::string m_ctime;     // 文件生成的时间，即stat结构体的st_ctime成员。
+// 	std::string m_atime;     // 文件最后一次被访问的时间，即stat结构体的st_atime成员。
+bool DirectoryScanner::readdir()
+{
+	if (m_pos >= m_fileList.size())
+		return false;
+	struct stat st;
+	stat(m_fileList[m_pos].data(), &st);
+	StringSplitter splitter;
+	splitter.split(m_fileList[m_pos], "/");
+	int size = splitter.size();
+	for (int i = 0; i < size - 1; i++)
+		m_dirname += splitter[i];
+	m_filename = splitter[size - 1];
+	m_ffilename = m_fileList[m_pos];
+	m_filesize = st.st_size;
+	m_mtime = st.st_mtime;
+	m_ctime = st.st_ctime;
+	m_atime = st.st_atime;
+	m_pos += 1;
+	return true;
 }
 void DirectoryScanner::printFileInfo()
 {
@@ -750,9 +779,9 @@ bool Client::clientInit(char* ip, int port)
 		return false;
 	return true;
 }
-bool Client::send(char* buffer, int size)
+bool Client::send(const char* buffer, int size)
 {
-	char* ptr = buffer;
+	const char* ptr = buffer;
 	int already = 0;
 	while (size > 0)
 	{
