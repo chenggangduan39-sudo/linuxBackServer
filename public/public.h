@@ -72,7 +72,7 @@ private:
 	int m_pos;
 
 private:
-	void scan(const std::string& pathName, const std::string& rules, int maxFileCount, bool isDeep);
+	bool scan(const std::string& pathName, const std::string& rules, int maxFileCount, bool isDeep);
 
 public:
 	// /project/public/_public.h
@@ -85,7 +85,7 @@ public:
 	std::string m_atime;     // 文件最后一次被访问的时间，即stat结构体的st_atime成员。
 
 public:
-	void scanDir(const std::string& pathName, const std::string& rules, int maxFileCount, bool isDeep);
+	bool scanDir(const std::string& pathName, const std::string& rules, int maxFileCount, bool isDeep);
 	bool readdir();
 	void printFileInfo();
 };
@@ -200,7 +200,7 @@ public:
 	Client();
 	bool clientInit(char* ip, int port);
 	bool send(const char* buffer, int size);
-	int read(char* buffer, int size, int timeout);
+	int read(char* buffer, int size, int timeout = -1);
 	void close();
 	~Client();
 };

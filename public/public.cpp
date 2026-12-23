@@ -437,18 +437,19 @@ bool matchstr(const std::string& str, const std::string& rules)
 	}
 	return false;
 }
-void DirectoryScanner::scanDir(const std::string& pathName, const std::string& rules, int maxFileCount, bool isDeep)
+bool DirectoryScanner::scanDir(const std::string& pathName, const std::string& rules, int maxFileCount, bool isDeep)
 {
 	m_pos = 0;
 	if (m_fileList.size() > 0)
 		m_fileList.clear();
-	scan(pathName, rules, maxFileCount, isDeep);
+	bool is_success = scan(pathName, rules, maxFileCount, isDeep);
+	return is_success;
 }
-void DirectoryScanner::scan(const std::string& pathName, const std::string& rules, int maxFileCount, bool isDeep)
+bool DirectoryScanner::scan(const std::string& pathName, const std::string& rules, int maxFileCount, bool isDeep)
 {
 	DIR* dirp = opendir(pathName.data());
 	if (dirp == nullptr)
-		return;
+		return false;
 	while (true)
 	{
 		if (m_fileList.size() >= maxFileCount)
@@ -473,7 +474,7 @@ void DirectoryScanner::scan(const std::string& pathName, const std::string& rule
 		}
 	}
 	closedir(dirp);
-	return;
+	return true;
 }
 // // /project/public/_public.h
 // 	std::string m_dirname;   // 目录名，例如：/project/public
@@ -497,9 +498,9 @@ bool DirectoryScanner::readdir()
 	m_filename = splitter[size - 1];
 	m_ffilename = m_fileList[m_pos];
 	m_filesize = st.st_size;
-	m_mtime = st.st_mtime;
-	m_ctime = st.st_ctime;
-	m_atime = st.st_atime;
+	m_mtime = timeToString(st.st_mtime, "yyyymmddhhmiss");
+	m_ctime = timeToString(st.st_ctime, "yyyymmddhhmiss");
+	m_atime = timeToString(st.st_atime, "yyyymmddhhmiss");
 	m_pos += 1;
 	return true;
 }
@@ -703,6 +704,7 @@ bool TcpServer::accept()
 }
 int TcpServer::read(char* buffer, int size, int timeout)
 {
+	double remain = timeout;
 	int epfd = epoll_create(1);
 	epoll_event ev;
 	ev.data.fd = m_clientFd;
@@ -711,9 +713,14 @@ int TcpServer::read(char* buffer, int size, int timeout)
 	int already = 0;
 	int total = 0;
 	char* ptr = buffer;
+	Stopwatch watch;
 	while (true)
 	{
-		int count = epoll_wait(epfd, &ev, 1, timeout * 1000);
+		if (remain != -1)
+			remain -= watch.elapsed();
+		if (remain <= 0 && remain != -1)
+			break;
+		int count = epoll_wait(epfd, &ev, 1, remain * 1000);
 		if (count == 1)
 		{
 			already = ::read(m_clientFd, ptr, size);
@@ -797,6 +804,7 @@ bool Client::send(const char* buffer, int size)
 }
 int Client::read(char* buffer, int size, int timeout)
 {
+	double remain = timeout;
 	int epfd = epoll_create(1);
 	epoll_event ev;
 	ev.data.fd = m_clientFd;
@@ -805,17 +813,18 @@ int Client::read(char* buffer, int size, int timeout)
 	int already = 0;
 	int total = 0;
 	char* ptr = buffer;
+	Stopwatch watch;
 	while (true)
 	{
-		int count = epoll_wait(epfd, &ev, 1, timeout * 1000);
+		if (remain != -1)
+			remain -= watch.elapsed();
+		if (remain <= 0 && remain != -1)
+			break;
+		int count = epoll_wait(epfd, &ev, 1, remain * 1000);
 		if (count == 1)
 		{
 			already = ::read(m_clientFd, ptr, size);
-			if (already == 0)
-				break;
-			else if (already == -1 && errno == EAGAIN || already == -1 && errno == EWOULDBLOCK)
-				break;
-			else if (already == -1)
+			if (already <= 0)
 				break;
 			else if (already == size)
 			{

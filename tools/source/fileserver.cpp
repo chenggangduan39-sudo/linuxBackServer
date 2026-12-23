@@ -19,29 +19,7 @@ struct ConfigInfo
 ConfigInfo config;
 TcpServer server;
 void uploardBusiness();
-bool loginBusiness()
-{
-	std::string configFile;
-	configFile.resize(1024);
-	int size = server.read(&configFile[0], configFile.size(), 10);
-	if (size == 0)
-		return false;
-	std::string clienttype = getXMLValue(configFile, "clienttype");
-	if (clienttype.empty())
-		return false;
-	config.clienttype = std::stoi(clienttype);
-	std::string clientpath = getXMLValue(configFile, "clientpath");
-	if (clientpath.empty())
-		return false;
-	strcpy(config.clientpath, clientpath.data());
-	std::string srvpath = getXMLValue(configFile, "srvpath");
-	if (srvpath.empty())
-		return false;
-	strcpy(config.srvpath, srvpath.data());
-	std::string response = "Login success";
-	bool is_send = server.send(&response[0], response.size());
-	return is_send;
-}
+bool loginBusiness();
 int main(int argc, char* argv[])
 {
 	if (argc != 3)
@@ -88,15 +66,19 @@ void uploardBusiness()
 	std::string message;
 	while (true)
 	{
-		char buffer[1024];
-		memset(buffer, 0, sizeof(buffer));
-		int size = server.read(buffer, 1024, 60);
-		if (size == 0)
+		int length = 0;
+		int size = server.read((char*)&length, 4, 10);
+		if (size != 4)
 		{
 			LogMessage("Read client message failed");
 			break;
 		}
-		message.append(buffer);
+		if (length == 0 || length > 1024)
+			break;
+		message.resize(length);
+		int readSize = server.read(&message[0], length, 10);
+		if (readSize != length)
+			break;
 		if (message == "<activetest>ok</activetest>")
 		{
 			message.clear();
@@ -107,5 +89,40 @@ void uploardBusiness()
 				break;
 			}
 		}
+		else if (message.find("filename") != std::string::npos)
+		{
+			std::string filename = getXMLValue(message, "filename");
+			int size = std::stoi(getXMLValue(message, "size"));
+			std::string mtime = getXMLValue(message, "mtime");
+			server.send("ok", 2);
+			message.clear();
+		}
 	}
+}
+bool loginBusiness()
+{
+	int length = 0;
+	std::string configFile;
+	int size = server.read((char*)&length, sizeof(int), 10);
+	if (size != 4)
+		return false;
+	configFile.resize(length);
+	int readSize = server.read(&configFile[0], length, 10);
+	if (readSize != length)
+		return false;
+	std::string clienttype = getXMLValue(configFile, "clienttype");
+	if (clienttype.empty())
+		return false;
+	config.clienttype = std::stoi(clienttype);
+	std::string clientpath = getXMLValue(configFile, "clientpath");
+	if (clientpath.empty())
+		return false;
+	strcpy(config.clientpath, clientpath.data());
+	std::string srvpath = getXMLValue(configFile, "srvpath");
+	if (srvpath.empty())
+		return false;
+	strcpy(config.srvpath, srvpath.data());
+	std::string response = "Login success";
+	bool is_send = server.send(&response[0], response.size());
+	return is_send;
 }

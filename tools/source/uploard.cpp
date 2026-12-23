@@ -22,6 +22,7 @@ std::string configFile;
 bool activeTest();
 bool clientConfiguration();
 bool login();
+bool uploardFile();
 int main()
 {
 	bool is_sucess = clientConfiguration();
@@ -42,6 +43,9 @@ int main()
 		LogMessage("Login failed");
 		exit(-1);
 	}
+	bool is_up = uploardFile();
+	if (is_up == false)
+		exit(-1);
 	while (true)
 	{
 		bool is_active = activeTest();
@@ -55,13 +59,14 @@ int main()
 }
 bool activeTest()
 {
-	char buffer[] = "<activetest>ok</activetest>";
-	int length = strlen(buffer);
-	bool is_send = fclient.send(buffer, length);
-	sleep(10);
+	std::string message = "<activetest>ok</activetest>";
+	int length = message.size();
+	message.insert(0, (char*)&length, sizeof(length));
+	bool is_send = fclient.send(message.data(), message.size());
 	if (is_send == false)
 		return false;
-	memset(buffer, 0, strlen(buffer));
+	char buffer[1024];
+	memset(buffer, 0, sizeof(buffer));
 	bool is_read = fclient.read(buffer, 2, 60);
 	if (is_read == false)
 		return false;
@@ -133,15 +138,53 @@ bool clientConfiguration()
 }
 bool login()
 {
+	int length = configFile.size();
+	configFile.insert(0, (char*)&length, sizeof(length));
 	bool is_send = fclient.send(configFile.data(), configFile.size());
 	if (is_send == false)
 		return false;
-	sleep(5);
 	std::string buffer;
 	buffer.resize(1024);
-	int size = fclient.read(&buffer[0], buffer.size(), 10);
+	int size = fclient.read(&buffer[0], sizeof("Login success") - 1, 10);
 	buffer.resize(size);
 	if (size == 0 || buffer != "Login success")
 		return false;
+	return true;
+}
+bool uploardFile()
+{
+	DirectoryScanner scanner;
+	bool is_scan = scanner.scanDir(config.clientpath, config.matchname, 1000, config.andchild);
+	if (is_scan == false)
+	{
+		LogMessage("Directory scan failed");
+		return false;
+	}
+	while (scanner.readdir())
+	{
+		std::string filename = scanner.m_filename;
+		std::string mtime = scanner.m_mtime;
+		int size = scanner.m_filesize;
+		std::string message =
+		    sformat("<filename>%s</filename><size>%d</size><mtime>%s</mtime>", filename.data(), size, mtime.data());
+		int length = message.size();
+		message.insert(0, (char*)&length, sizeof(length));
+		bool is_send = fclient.send(message.data(), message.size());
+		if (is_send == false)
+		{
+			LogMessage("Send file information failed");
+			return false;
+		}
+		std::string response;
+		response.resize(2);
+		int count = fclient.read(&response[0], 2, 10);
+		if (count == 0)
+		{
+			LogMessage("Network error");
+			return false;
+		}
+		else if (response != "ok")
+			return false;
+	}
 	return true;
 }
